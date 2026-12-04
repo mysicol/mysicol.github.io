@@ -1,9 +1,424 @@
 <html>
     <head>
         <link href="style.css" rel="stylesheet">
-        <title>Barrier Presentation</title>
+        <title>CS 361 H20 Lecture</title>
     </head>
-<body>
-    <iframe src="documents/Bonding_H2O_Barrier_CS_361.pdf" width="100%" height="800px"></iframe>
+    <body>
+        <h1>CS 361 H20 Lecture
+            <h2>Slides</h2>
+            <iframe src="documents/Bonding_H2O_Barrier_CS_361.pdf" width="80%" height="800px"></iframe>
+            <h2>Programming Demonstration</h2> 
+            <p>[<a href="programming_demo/h20.zip">Download compressed files</a>]</p>
+            <h3>timing.cpp</h3>
+            <pre><code>
+    /**
+    @file
+    @author Abigail Hatcher
+    @date October 26, 2025
+    @section Description
+
+    Simulate the H20 bonding problem.
+    */
+
+    #include &lt;chrono>
+    #include &lt;iostream>
+    #include &lt;mutex>
+    #include &lt;random>
+    #include &lt;thread>
+    #include &lt;vector>
+
+    #include "barrier.h"
+
+
+    // protect print
+    std::mutex ioLock;
+
+    // Barrier object
+    std::mutex barrierLock;
+
+    /**
+    Thread-safe printing.
+    @param message the message to print.
+    */
+    void print(std::string message);
+
+    /**
+    Thread activities
+    */
+    void threadActivities(Barrier& barrier);
+
+    /**
+    Sleep for a random amount of time in range.
+    @param lower is the lower bound (in seconds)
+    @param upper is the upper bound (in seconds)
+    */
+    void randomSleep(int lower, int upper);
+
+    /**
+    Create a main function 
+    */
+    int main(int argc, char* argv[]) {
+        // start by seeding rand
+        std::srand(time(0));
+
+        // constants
+        const int requiredThreads = 5;
+        const int threadCount = requiredThreads;
+
+        // Barrier object
+        Barrier barrier(requiredThreads);
+
+        // vector to hold threads
+        std::vector&lt;std::thread> threads;
+
+        // add threads to vector
+        for (int i = 0; i &lt; threadCount; i++) {
+            threads.emplace_back(threadActivities, std::ref(barrier));
+        }
+
+        // join threads
+        for (auto& t: threads) {
+            t.join();
+        }
+    }
+
+    void print(std::string message) {
+        std::lock_guard&lt;std::mutex> lk(ioLock);
+        std::cout &lt;&lt; message &lt;&lt; std::endl;
+    }
+
+    void threadActivities(Barrier& barrier) {
+        // Walk to the barrier.
+        randomSleep(0, 6);
+        print("Arrived at the barrier.");
+
+        // Entering the barrier. (synced)
+        barrier.enter();
+        print("Got through the barrier door.");
+
+        // Walk to the barrier exit.
+        randomSleep(0, 6);
+        print("Arrived at the barrier exit.");	
+
+        // Leave the barrier. (synced)
+        barrier.leave();
+        print("Leaving the barrier.");
+    }
+
+    void randomSleep(int lower, int upper) {
+        lower *= 1000;
+        upper *= 1000;
+
+        int waitFor = std::rand() % ((upper - lower) + 1) + 1;
+        std::this_thread::sleep_for(std::chrono::milliseconds(waitFor));
+    }
+
+            </code></pre>
+            <h3>h20.cpp</h3>
+            <pre><code>
+    /**
+    @file
+    @author Abigail Hatcher
+    @date October 26, 2025
+    @section Description
+    
+    Simulate the H20 bonding problem.
+    */
+
+    #include &lt;chrono>
+    #include &lt;iostream>
+    #include &lt;mutex>
+    #include &lt;random>
+    #include &lt;thread>
+    #include &lt;vector>
+
+    #include "barrier.h"
+
+    // Protecting input and output
+    std::mutex ioLock;
+
+    // Room for bonding
+    std::mutex bondingLock;
+
+    // Allowing threads into the barrier for bonding
+    Semaphore hydrogenReady;
+    Semaphore oxygenReady;
+
+    // Tracking number of threads ready to bond
+    int hydrogenArrived;
+    int oxygenArrived;
+
+    /**
+    Thread-safe printing.
+    @param message the message to print.
+    */
+    void print(std::string message);
+
+    /**
+    Hydrogen thread procedure for bonding to make water.
+    @param id is the name of this thread
+    @param bondingRoom is a barrier to use for bonding.
+    */
+    void hydrogenThread(std::string id, Barrier& bondingRoom);
+
+    /**
+    Oxygen thread procedure for bonding to make water.
+    @param id is the name of this thread
+    @param bondingRoom is a barrier to use for bonding.
+    */
+    void oxygenThread(std::string id, Barrier& bondingRoom);
+
+    /**
+    Sleep for a random amount of time in range.
+    @param lower is the lower bound (in seconds)
+    @param upper is the upper bound (in seconds)
+    */
+    void randomSleep(int lower, int upper);
+
+    /**
+    Create a main function 
+    */
+    int main(int argc, char* argv[]) {
+        // start by seeding rand
+        std::srand(time(0));
+
+        // constants
+        int desiredWaterCount = 3;
+
+        // derived constants
+        int oxygenCount = desiredWaterCount;
+        int hydrogenCount = desiredWaterCount * 2;
+
+        // initialize counts
+        oxygenArrived = 0;
+        hydrogenArrived = 0;
+
+        // vector to hold threads
+        std::vector&lt;<std::thread> threads;
+
+        // Barrier for bonding
+        Barrier bondingRoom(3);
+
+        // add hydrogen threads to vector
+        for (int i = 0; i &lt; hydrogenCount; i++) {
+            threads.emplace_back(hydrogenThread, "Hydrogen #" + std::to_string(i), std::ref(bondingRoom));
+        }
+
+        // add oxygen threads to vector
+        for (int i = 0; i &lt; oxygenCount; i++) {
+            threads.emplace_back(oxygenThread, "Oxygen #" + std::to_string(i), std::ref(bondingRoom));
+        }
+
+        // join threads
+        for (auto& t: threads) {
+            t.join();
+        }
+    }
+
+    void print(std::string message) {
+        std::lock_guard&lt;std::mutex> lk(ioLock);
+        std::cout &lt;&lt; message &lt;&lt; std::endl;
+    }
+
+    void randomSleep(int lower, int upper) {
+        lower *= 1000;
+        upper *= 1000;
+
+        int waitFor = std::rand() % ((upper - lower) + 1) + 1;
+        std::this_thread::sleep_for(std::chrono::milliseconds(waitFor));
+    }
+
+    void oxygenThread(std::string id, Barrier& bondingRoom) {
+        // Take a while to get ready
+        randomSleep(0, 10);
+        print("Awake: " + id);
+
+        // Approach the barrier.
+        bondingLock.lock();
+        oxygenArrived++;
+        print("Approaching bonding room: " + id);
+
+        // Check if bonding conditions have been met and let everyone through if so.
+        if (oxygenArrived >= 1 && hydrogenArrived >= 2) {
+            // Let one oxygen thread through
+            oxygenReady.signal();
+            oxygenArrived--;
+
+            // Let two hydrogen threads through
+            hydrogenReady.signal(); hydrogenReady.signal();
+            hydrogenArrived--; hydrogenArrived--;
+        }else{
+            // Allow more threads to approach the barrier
+            bondingLock.unlock();
+        }
+        
+        // Wait to be allowed into the bonding room
+        oxygenReady.wait();
+
+        // Enter the bonding room with other threads.
+        print("---- Bonding start! -----");
+        bondingRoom.enter();
+
+        // Simulate bonding process
+        print("| Starting bond: " + id);
+        randomSleep(0, 4);
+        print("| Finished bond: " + id);
+
+        // Leave the bonding room with other threads.
+        bondingRoom.leave();
+
+        // Allow more threads to approach the barrier
+        print("---- Bonding completed. ----");
+        bondingLock.unlock();
+    }
+
+    void hydrogenThread(std::string id, Barrier& bondingRoom) {
+        // Take a while to get ready
+        randomSleep(0, 10);
+        print("Awake: " + id);
+
+        // Approach the barrier.
+        bondingLock.lock();
+        hydrogenArrived++;
+        print("Approaching bonding room: " + id);
+
+        // Check if bonding conditions have been met and let everyone through if so.
+        if (oxygenArrived >= 1 && hydrogenArrived >= 2) {
+            // Let one oxygen thread through
+            oxygenReady.signal();
+            oxygenArrived--;
+
+            // Let two hydrogen threads through
+            hydrogenReady.signal(); hydrogenReady.signal();
+            hydrogenArrived--; hydrogenArrived--;
+        }else{
+            // Allow more threads to approach the barrier
+            bondingLock.unlock();
+        }
+
+        // Wait to be allowed into the bonding room.
+        hydrogenReady.wait();
+
+        // Enter the bonding room with other threads.
+        bondingRoom.enter();
+
+        // Simulate bonding process
+        print("| Starting bond: " + id);
+        randomSleep(0, 4);
+        print("| Finished bond: " + id);
+
+        // Leave the bonding room with other threads.
+        bondingRoom.leave();
+    }
+    </code></pre>
+    <h3>barrier.h</h3>
+    <pre><code>
+    #ifndef BARRIER_H_
+    #define BARRIER_H_
+
+    #include "semaphore.h"
+
+    class Barrier {
+        public:
+        /**
+        Barrier constructor.
+        @param n is the number of threads required to enter the barrier
+        */
+            Barrier(int n) : n(n), count(0) {}
+            
+        /**
+        Enter the barrier.
+        */
+        void enter();
+
+        /**
+        Leave the barrier.
+        */
+            void leave();
+        private:
+        Semaphore entrance; // communicates with threads entering the barrier
+        Semaphore exit; // communicates with threads leaving the barrier
+
+            const int n; // number of threads required to enter the barrier
+            int count; // number of threads waiting for/busy in the barrier
+
+        std::mutex count_lock; // to protect count
+    };
+
+    #endif // BARRIER_H_
+
+
+    </pre></code>
+    <h3>barrier.cpp</h3>
+    <pre><code>
+    #include "barrier.h"
+
+    void Barrier::enter() {
+        { std::lock_guard&lt;std::mutex> lk(count_lock);
+            count++;
+
+            if (count >= n) {
+                for (int i = 0; i &lt; n; i++) {
+                    entrance.signal();
+                }
+            }
+        }
+
+        entrance.wait();
+    }
+
+    void Barrier::leave() {
+        { std::lock_guard&lt;std::mutex> lk(count_lock);
+            count--;
+
+            if (count &lt;= 0) {
+                for (int i = 0; i &lt; n; i++) {
+                    exit.signal();
+                }
+            }
+        }
+
+        exit.wait();
+    }
+    </code></pre>
+    <h3>semaphore.h</h3>
+    <pre><code>
+    #ifndef _SEMAPHORE_H_
+    #define _SEMAPHORE_H_
+
+    #include &lt;mutex>
+    #include &lt;condition_variable>
+
+    class Semaphore {
+        private:
+            int counter;
+            mutable std::mutex sem_lock;
+            std::condition_variable cv;
+        public:
+        Semaphore() { counter = 0; }
+        Semaphore(int n) { counter = n; }
+            void wait();
+            void signal();
+    };
+
+    #endif
+    </code></pre>
+    <h3>semaphore.cpp</h3>
+    <pre><code>
+    #include "semaphore.h"
+
+    void Semaphore::wait() {
+        std::unique_lock&lt;std::mutex> lk(sem_lock);
+        cv.wait(lk, [this]{ return counter > 0; });
+        counter--;
+    }
+
+    void Semaphore::signal() {
+        std::lock_guard&lt;std::mutex> lk(sem_lock);
+        counter++;
+        cv.notify_all();
+    }
+
+    </code></pre>
 </body>
 </html>
